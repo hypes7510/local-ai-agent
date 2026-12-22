@@ -1,0 +1,36 @@
+LOCAL AI COMPUTE HOST
+
+On the main PC, run Send Compute Installer.cmd from the Second PC installer folder
+when you are ready. Open the displayed address on the second PC, or transfer the
+ZIP by USB. The download launcher offers a single ZIP for one hour.
+
+On the second PC, check its ZIP with PowerShell if you used the download link.
+Compare the result with the .sha256 file displayed on the main PC.
+
+  Get-FileHash -Algorithm SHA256 -LiteralPath '.\Local AI Compute Host v25.zip'
+
+Extract the ZIP to a new folder and run Start Compute Host.cmd. Keep its window
+open. If CUDA cannot start, try Start Compute Host - CPU.cmd. The installer already
+contains Qwen3 4B Instruct and the CUDA 12 and CPU runtimes.
+
+If Windows Firewall blocks the connection, allow inbound TCP 11438 on the model
+PC for the main PC's private IPv4 address only. A scoped rule can be added by an
+administrator. Check the current IP addresses before running the example.
+
+  New-NetFirewallRule -DisplayName 'Local AI Compute Host' -Direction Inbound -Protocol TCP -LocalPort 11438 -RemoteAddress <main PC address> -Action Allow
+
+The optional LAN transfer launcher uses TCP 11437 on the main PC. If the browser
+cannot connect and the ZIP is easier to transfer by USB, use USB. An administrator
+can also allow TCP 11437 for just the second PC while transferring.
+
+On the main PC, let the active task finish or pause it safely. In Local AI Chat,
+open Connect and paste the code printed on the second PC into Model PC pairing
+code. Click Connect model PC. If there was a saved task, click Resume after the
+connection is selected. Your chat and tools run on this PC. The paired PC receives
+the conversation and tool results needed for inference over an encrypted link.
+Use this PC in Connect switches back to the local backend. The raw model API on
+the worker listens only on its loopback address.
+
+Qwen3-4B-Instruct-2507 is Apache 2.0. The model came from
+https://huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF
+Runtime notices are included alongside the bundled files.

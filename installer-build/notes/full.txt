@@ -1,0 +1,39 @@
+LOCAL AI AGENT v33 - INSTALL NOTES
+
+WHAT SETUP INSTALLS
+- Local AI Agent v33 (chat window, file tools, model importer and chooser)
+- The local model runtime (llama.cpp server with the NVIDIA CUDA 13 backend)
+- Offline dictation (whisper.cpp with the small English model)
+- Shortcuts on the desktop and in the Start menu: Local AI Agent,
+  Start Local AI, Stop Local AI, Import AI Model, Choose AI Model
+
+Default folder: %LOCALAPPDATA%\Programs\Local AI (no admin rights needed).
+You can choose another folder or drive during setup. Large models need a lot
+of disk space, so a roomy drive is a good choice.
+
+REQUIREMENTS
+- Windows 10 or 11, 64-bit
+- An NVIDIA graphics card with a current driver (the runtime uses CUDA)
+- 16 GB RAM or more; more RAM and VRAM allow larger models
+- Claude Code, which the agent uses for its tools (see step 1)
+
+AFTER SETUP
+1. Install Claude Code. Open PowerShell and run:
+       irm https://claude.ai/install.ps1 | iex
+   The agent looks for it at %USERPROFILE%\.local\bin\claude.exe.
+2. Download a GGUF model (tested with a Qwen3.5 9B GGUF in Q4 size
+   that fits your PC). Open "Import AI Model", browse to the .gguf file
+   and click Import model. Leave "Use this model next time" checked.
+3. Open "Local AI Agent". It starts the model and opens the chat.
+   Use "Stop Local AI" to free RAM and GPU memory when finished.
+
+No AI model is included in this installer. Everything runs on this PC.
+See "Agent read me.txt" and "Read me.txt" in the install folder for details.
+
+UNINSTALL
+Settings > Apps > Local AI Agent > Uninstall, or run
+"Uninstall Local AI.ps1" in the install folder. You can choose to keep
+your imported models and chats.
+
+Third-party licenses: Runtime\llama\LLAMA_CPP_LICENSE, CPP_HTTPLIB_LICENSE,
+GO_LICENSE, LLAMA_CPP_VENDORS_LICENSE and Speech\whisper-cpp-LICENSE.txt.

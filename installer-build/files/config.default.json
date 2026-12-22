@@ -1,0 +1,19 @@
+{
+    "serverPath":  "%SERVERPATH%",
+    "modelPath":  "%INSTALLDIR%\\Models\\no-model-imported-yet.gguf",
+    "port":  11435,
+    "modelName":  "No model imported yet",
+    "contextLength":  8192,
+    "cpuThreads":  8,
+    "cpuMoeLayers":  0,
+    "gpuLayers":  "auto",
+    "fitTargetMB":  1024,
+    "reasoningBudget":  1024,
+    "reasoningMode":  "off",
+    "flashAttention":  "auto",
+    "cacheTypeK":  "q8_0",
+    "cacheTypeV":  "q8_0",
+    "loadMode":  "none",
+    "compactChatPrompt":  true,
+    "chatMaxOutputTokens":  2048
+}

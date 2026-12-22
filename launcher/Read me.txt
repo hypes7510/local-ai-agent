@@ -1,0 +1,59 @@
+LOCAL AI
+
+Double-click Start Local AI to start the model and open its chat window.
+The large model loads into RAM at startup. Loading from the hard drive can
+take a few minutes. Leave it open until the status says Ready.
+
+Double-click Stop Local AI to stop the model and release its RAM and GPU memory.
+Closing the browser tab alone does not stop the model.
+
+The model is stored on the hard drive. The installed CUDA runtime remains
+on the SSD. Exact paths and the selected model are recorded in config.json.
+
+Chat requests go to the model on this PC. This interface keeps conversation
+history in the browser session only; refreshing or New chat clears it.
+
+ADDING A DOWNLOADED MODEL
+
+Use a compatible .gguf model file. No online upload is needed.
+For a split model, put every numbered part in the same download folder.
+The importer accepts any one of those parts and copies the full set.
+
+1. Double-click Import AI Model on the desktop, then use Browse.
+   You can also drag a .gguf file onto Import Model.cmd in this folder,
+   or drop it into the importer window.
+2. Click Import model. The copy goes into the Models folder and your
+   downloaded original is kept. Progress and Cancel are available.
+3. Leave 'Use this model next time I start Local AI' checked to select it.
+4. Click Start Local AI. If another model is running, it will be stopped
+   before the selected one starts loading.
+
+Choose AI Model on the desktop lets you select a previous model. Then click Start Local AI to load that selection.
+Changing the selection or importing a file does not stop the running model.
+
+KEEPING ONLY A NEW MODEL
+
+The importer has an optional 'Keep only this model' checkbox. It is off by
+default. Checking it also selects the new model for the next start.
+Importing does not delete Qwen or any previous model while it is running.
+Click Start Local AI after importing. Only after the new model loads and
+generates a short test response are the previous installed model weights
+and profiles removed. Removal status is in logs\replacement-latest.json.
+If importing or loading fails, the previous models are kept. Downloaded
+originals outside the Local AI Models folder are not removed.
+
+The importer checks GGUF structure, required split files, available disk
+space, and estimated memory use. It creates a model profile automatically.
+Actual loading still depends on support in the installed model runtime.
+This is a text chat setup; separate vision projector files are not chat models.
+Other formats, such as .safetensors, need a compatible GGUF export or conversion.
+
+Incomplete imports are kept in a Models\.importing-* folder so the original
+download and your active model remain intact. Completed profiles are in
+Profiles; prior active configurations are backed up in Profiles\Backups.
+
+Advanced: reasoningBudget in config.json limits how much time the model
+spends thinking before answering. Increase it for harder tasks if you are
+comfortable waiting longer. The default is 1024 tokens.
+
+Server logs are in the logs folder beside the launcher scripts.

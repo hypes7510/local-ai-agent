@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local AI</title>
+<style>
+:root{color-scheme:dark;font-family:Segoe UI,system-ui,sans-serif;background:#11151d;color:#e9edf5}*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column}header{border-bottom:1px solid #2a3343;padding:18px 26px;display:flex;align-items:center;gap:16px;background:#171d28}h1{font-size:21px;margin:0;letter-spacing:-.4px}.subtitle{font-size:13px;color:#aab7cc;margin-top:4px}header .spacer{flex:1}button{font:inherit;cursor:pointer;border:1px solid #39465c;border-radius:10px;padding:10px 15px;background:#222c3d;color:#edf3ff}button:hover{background:#2e3b50}button:disabled{opacity:.5;cursor:default}.status{font-size:12px;display:flex;gap:7px;align-items:center;color:#bcc8db}.dot{width:8px;height:8px;border-radius:100%;background:#d6ad5e}.status.ready .dot{background:#70d3a6}.status.error .dot{background:#e48787}main{flex:1;overflow:auto;padding:30px 20px}.conversation{max-width:900px;margin:auto}.welcome{margin:9vh auto 30px;max-width:620px;padding:30px;border:1px solid #2b374b;border-radius:18px;background:#192231}.welcome h2{font-size:29px;letter-spacing:-.6px;margin:0 0 14px}.welcome p{color:#bac7db;line-height:1.7;margin:10px 0}.welcome small{color:#93a5bf;line-height:1.6}.message{margin:0 0 26px;padding:20px 23px;border-radius:14px;border:1px solid #2a3649;background:#19212e}.message.user{background:#202b3f;border-color:#344565;margin-left:12%}.role{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#96abc9;margin-bottom:10px}.content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:15px}.message.pending .content:empty:after{content:'Thinking…';color:#9cacc3}.message.error{border-color:#70494e}.note{font-size:12px;color:#a4b3ca;margin-top:10px}footer{border-top:1px solid #2a3343;background:#171d28;padding:16px 20px 12px}.composer{max-width:900px;margin:auto;display:flex;gap:12px;align-items:flex-end}textarea{font:inherit;line-height:1.5;color:#eff4fc;resize:none;background:#101722;border:1px solid #39485e;border-radius:12px;padding:14px 16px;width:100%;min-height:76px;max-height:220px;outline:none}textarea:focus{border-color:#6d94d7;box-shadow:0 0 0 2px #4869a332}.send{background:#658ddd;color:#07142a;border-color:#789fe8;font-weight:600;min-width:84px}.send:hover{background:#83a8ee}.stop{color:#ffc3c3;border-color:#86565d;white-space:nowrap}.hint{max-width:900px;margin:9px auto 0;color:#8fa0b9;font-size:11px;display:flex;justify-content:space-between;gap:10px}.notice{max-width:900px;margin:0 auto 10px;padding:10px 14px;background:#382b21;border:1px solid #6c523b;border-radius:9px;color:#efd2ae;font-size:13px}[hidden]{display:none!important}@media(max-width:640px){header{padding:14px 16px;flex-wrap:wrap;gap:10px}.status{order:3;width:100%}.welcome{padding:23px;margin-top:5vh}.welcome h2{font-size:25px}.message.user{margin-left:5%}.message{padding:17px}.composer{gap:8px}.hint span:last-child{display:none}footer{padding:12px}.send{min-width:70px;padding:11px}}
+</style>
+</head>
+<body>
+<header><div><h1>Local AI</h1><div class="subtitle" id="modelName">Local model</div></div><div class="spacer"></div><div class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Checking model…</span></div><button id="newChat" type="button">New chat</button></header>
+<main id="scrollArea"><div class="conversation"><section class="welcome" id="welcome"><h2>Your AI, on your PC.</h2><p>Ask a question, work through an idea, or get help with writing and code.</p><p>This large model loads into memory when you start Local AI. The first load can take a few minutes, especially from a hard drive.</p><small>Chats stay in this browser session. New chat or refreshing the page clears the conversation.</small></section><div id="messages" role="log" aria-live="polite" aria-label="Conversation"></div></div></main>
+<footer><div class="notice" id="notice" role="alert" hidden></div><form id="composer" class="composer"><textarea id="prompt" rows="2" placeholder="Message Local AI…" aria-label="Your message"></textarea><button class="send" id="send" type="submit">Send</button><button class="stop" id="stop" type="button" hidden>Stop generating</button></form><div class="hint"><span>Enter to send · Shift + Enter for a new line</span><span>Running locally on this PC</span></div></footer>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const history = [];
+  let model = 'qwen3-next-80b';
+  let active = null;
+  let healthy = false;
+  let pollTimer = null;
+  const scrollBottom = () => { $('scrollArea').scrollTop = $('scrollArea').scrollHeight; };
+  const announce = text => { $('notice').textContent = text; $('notice').hidden = !text; };
+  function bubble(role) {
+    $('welcome').hidden = true;
+    const outer = document.createElement('article');
+    outer.className = 'message ' + role;
+    const label = document.createElement('div'); label.className = 'role'; label.textContent = role === 'user' ? 'You' : 'Local AI';
+    const content = document.createElement('div'); content.className = 'content';
+    outer.append(label, content); $('messages').append(outer); scrollBottom();
+    return { outer, content };
+  }
+  function busy(value) {
+    $('send').disabled = value; $('stop').hidden = !value;
+    $('prompt').readOnly = value;
+  }
+  async function timedFetch(path, timeout = 4000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try { return await fetch(path, { signal: controller.signal, cache: 'no-store' }); }
+    finally { clearTimeout(timer); }
+  }
+  async function checkHealth() {
+    try {
+      const response = await timedFetch('/health');
+      healthy = response.ok;
+      $('status').className = healthy ? 'status ready' : 'status';
+      $('statusText').textContent = healthy ? 'Ready · On this PC' : 'Loading model into memory…';
+      if (healthy) {
+        try {
+          const models = await timedFetch('/v1/models');
+          if (models.ok) {
+            const list = await models.json();
+            if (list.data && list.data[0] && list.data[0].id) { model = list.data[0].id; $('modelName').textContent = model.replace(/[_-]+/g, ' '); $('modelName').title = model; }
+          }
+        } catch (_) { }
+      }
+    } catch (_) {
+      healthy = false;
+      $('status').className = 'status error';
+      $('statusText').textContent = 'Waiting for Local AI…';
+    } finally { pollTimer = setTimeout(checkHealth, healthy ? 30000 : 4000); }
+  }
+  async function send(event) {
+    event.preventDefault();
+    const text = $('prompt').value.trim();
+    if (!text || active) return;
+    announce(''); $('prompt').value = ''; $('prompt').style.height = '';
+    bubble('user').content.textContent = text;
+    history.push({ role: 'user', content: text });
+    const answer = bubble('assistant'); answer.outer.classList.add('pending');
+    const controller = new AbortController(); active = controller; busy(true);
+    let output = '';
+    try {
+      const response = await fetch('/v1/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, messages: history, stream: true, max_tokens: 4096 }), signal: controller.signal
+      });
+      if (!response.ok) {
+        if (response.status === 503) throw new Error('The model is still loading. Give it a little time, then send your message again.');
+        if (response.status === 400) {
+          let details = null;
+          try { details = await response.clone().json(); } catch (_) { }
+          const message = details && details.error && details.error.message;
+          if (typeof message === 'string' && /context|token|window/i.test(message) && /exceed|too long|longer|maximum|limit|length|size/i.test(message)) {
+            throw new Error('This chat has reached the model’s memory limit. Start a new chat or shorten your message.');
+          }
+        }
+        throw new Error('Local AI could not answer this message (status ' + response.status + '). Please try again.');
+      }
+      if (!response.body) throw new Error('This browser could not read the response stream. Please try a current browser.');
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '', eventData = [];
+      const dispatch = () => {
+        if (!eventData.length) return;
+        const data = eventData.join('\n'); eventData = [];
+        if (data.trim() === '[DONE]') return;
+        let payload;
+        try { payload = JSON.parse(data); } catch (_) { return; }
+        if (payload.error) throw new Error(payload.error.message || 'The model reported an error. Please try again.');
+        const choice = payload.choices && payload.choices[0];
+        if (!output && choice && choice.delta && typeof choice.delta.reasoning_content === 'string') {
+          answer.content.textContent = 'Thinking…';
+        }
+        const token = choice && choice.delta && choice.delta.content;
+        if (typeof token === 'string') {
+          const follow = $('scrollArea').scrollHeight - $('scrollArea').scrollTop - $('scrollArea').clientHeight < 160;
+          output += token; answer.content.textContent = output;
+          if (follow) scrollBottom();
+        }
+      };
+      const line = value => {
+        if (value.endsWith('\r')) value = value.slice(0, -1);
+        if (value === '') { dispatch(); return; }
+        if (value.startsWith('data:')) eventData.push(value.slice(5).replace(/^ /, ''));
+      };
+      while (true) {
+        const chunk = await reader.read();
+        buffer += decoder.decode(chunk.value || new Uint8Array(), { stream: !chunk.done });
+        let newline;
+        while ((newline = buffer.indexOf('\n')) !== -1) { line(buffer.slice(0, newline)); buffer = buffer.slice(newline + 1); }
+        if (chunk.done) break;
+      }
+      if (buffer) line(buffer); dispatch();
+      if (!output) answer.content.textContent = 'No answer was returned. Please try again.';
+    } catch (error) {
+      if (controller.signal.aborted) {
+        if (!output) answer.content.textContent = 'Generation stopped.';
+      } else {
+        answer.outer.classList.add('error');
+        if (!output) answer.content.textContent = error.message || 'Connection interrupted. Please try again.';
+        else announce('The connection was interrupted. The partial answer is shown above.');
+      }
+    } finally {
+      if (output) history.push({ role: 'assistant', content: output });
+      else if (history.length && history[history.length - 1].role === 'user') history.pop();
+      answer.outer.classList.remove('pending');
+      if (active === controller) { active = null; busy(false); $('prompt').focus(); }
+    }
+  }
+  $('composer').addEventListener('submit', send);
+  $('prompt').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('composer').requestSubmit(); }
+  });
+  $('prompt').addEventListener('input', () => { $('prompt').style.height = 'auto'; $('prompt').style.height = Math.min($('prompt').scrollHeight, 220) + 'px'; });
+  $('stop').addEventListener('click', () => { if (active) active.abort(); });
+  $('newChat').addEventListener('click', () => {
+    if (active) { announce('Stop the current response before starting a new chat.'); return; }
+    history.length = 0; $('messages').replaceChildren(); $('welcome').hidden = false;
+    announce(''); $('prompt').value = ''; $('prompt').focus();
+  });
+  window.addEventListener('beforeunload', () => { clearTimeout(pollTimer); if (active) active.abort(); });
+  checkHealth();
+})();
+</script>
+</body>
+</html>
+

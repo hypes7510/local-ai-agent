@@ -1,0 +1,7 @@
+*.exe
+*.zip
+stage/
+output/
+logs/
+run/
+launcher/config.json

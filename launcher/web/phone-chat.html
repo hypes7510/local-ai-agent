@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c182f">
+  <meta name="referrer" content="no-referrer">
+  <title>Local AI Chat</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #120f1f;
+      color: #f9f5ff;
+      --panel: #1c182f;
+      --field: #27203e;
+      --muted: #d2c6e8;
+      --accent: #cdb1ff;
+      --line: #55466f;
+      --warning: #ffe4b4;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    .app {
+      height: 100vh;
+      height: var(--visible-height, 100dvh);
+      max-width: 56rem;
+      margin: 0 auto;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      width: 100%;
+    }
+    header {
+      padding: max(.8rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .65rem max(1rem, env(safe-area-inset-left));
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 1.26rem; font-weight: 650; }
+    .title-row { display: flex; gap: .85rem; align-items: center; justify-content: space-between; }
+    .model { margin: .28rem 0 0; color: var(--muted); overflow-wrap: anywhere; font-size: .86rem; }
+    .summary { margin: .62rem 0 0; display: flex; align-items: baseline; gap: .65rem; font-size: .88rem; }
+    #status { color: var(--accent); overflow-wrap: anywhere; }
+    #queue { white-space: nowrap; color: var(--muted); }
+    .activity { margin: .35rem 0 0; font-size: .84rem; line-height: 1.35; overflow-wrap: anywhere; }
+    #activity { font-weight: 600; }
+    #activity-helper { color: var(--muted); }
+    #activity:not(:empty) + #activity-helper:not(:empty)::before { content: ' · '; }
+    details { position: relative; margin-left: auto; }
+    summary { color: var(--muted); cursor: pointer; padding: .43rem 0 .43rem .25rem; white-space: nowrap; }
+    .preferences {
+      position: absolute;
+      z-index: 1;
+      right: 0;
+      top: 100%;
+      width: max-content;
+      max-width: min(80vw, 19rem);
+      display: grid;
+      gap: .65rem;
+      padding: .75rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      box-shadow: 0 .4rem 1.2rem #07061290;
+    }
+    .preferences label { display: flex; gap: .45rem; align-items: center; padding: .35rem 0; }
+    input[type="checkbox"] { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
+    button, textarea { font: inherit; }
+    button {
+      min-height: 44px;
+      padding: .38rem .86rem;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      background: var(--field);
+      color: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:disabled { color: #b9acd1; opacity: .68; cursor: default; }
+    button.primary:not(:disabled) { color: #1b132c; background: var(--accent); border-color: var(--accent); }
+    .conversation { min-height: 0; position: relative; }
+    #scroll {
+      height: 100%;
+      overflow: auto;
+      overscroll-behavior-y: contain;
+      overflow-anchor: none;
+      padding: .95rem max(1rem, env(safe-area-inset-right)) 3.9rem max(1rem, env(safe-area-inset-left));
+    }
+    .note { margin: 0 0 .72rem; color: var(--muted); font-size: .88rem; }
+    .warning { color: var(--warning); }
+    header .note { margin: .45rem 0 0; }
+    #transcript { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: 1rem; }
+    #jump { position: absolute; bottom: .75rem; right: max(1rem, env(safe-area-inset-right)); }
+    .composer {
+      padding: .72rem max(1rem, env(safe-area-inset-right)) max(.72rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+    }
+    .input-row { display: grid; align-items: end; gap: .55rem; grid-template-columns: minmax(0, 1fr) auto; }
+    textarea {
+      min-width: 0;
+      min-height: 3.1rem;
+      width: 100%;
+      resize: vertical;
+      max-height: 28vh;
+      border: 1px solid var(--line);
+      border-radius: .62rem;
+      background: var(--field);
+      color: inherit;
+      padding: .56rem .68rem;
+      font-size: 16px;
+      line-height: 1.3;
+    }
+    textarea::placeholder { color: #bec1d4; }
+    #feedback { margin: 0 0 .66rem; color: var(--warning); font-size: .88rem; }
+    @media (min-width: 57rem) { .app { border-inline: 1px solid var(--line); } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-row">
+        <h1>Local AI Chat</h1>
+        <div>
+          <button type="button" id="pause" hidden>Pause</button>
+          <button type="button" id="resume" hidden>Resume</button>
+        </div>
+      </div>
+      <p id="model" class="model" hidden></p>
+      <div class="summary">
+        <span id="status" role="status">Connecting to your PC…</span><span id="queue" hidden></span>
+        <details id="connection" hidden>
+          <summary>Connection</summary>
+          <div class="preferences">
+            <label><input type="checkbox" id="remember"> Remember this device</label>
+            <button type="button" id="forget">Forget this device</button>
+          </div>
+        </details>
+      </div>
+      <p id="activity-line" class="activity" aria-live="polite" aria-atomic="true" hidden>
+        <span id="activity"></span><span id="activity-helper"></span>
+      </p>
+      <p id="approval" class="note warning" hidden>Review the pending approval on your Windows PC.</p>
+    </header>
+
+    <main class="conversation" aria-label="Chat conversation">
+      <div id="scroll" tabindex="0" aria-label="Conversation history">
+        <p id="truncated" class="note" hidden>Showing the latest part of this conversation. Earlier messages are available on Windows.</p>
+        <p id="empty" class="note">Messages from your Windows chat will appear here.</p>
+        <div id="transcript"></div>
+      </div>
+      <button type="button" id="jump" hidden>Jump to latest</button>
+    </main>
+
+    <form id="composer" class="composer">
+      <p id="feedback" role="status" hidden></p>
+      <div class="input-row">
+        <textarea id="draft" aria-label="Message" placeholder="Message your Local AI" rows="2" maxlength="12000"></textarea>
+        <button type="submit" id="send" class="primary" disabled>Send</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    'use strict';
+
+    const pairingStorage = 'local-ai-phone-key';
+    const elements = Object.fromEntries(['status', 'model', 'queue', 'scroll', 'transcript', 'empty', 'truncated',
+      'approval', 'jump', 'composer', 'draft', 'send', 'pause', 'resume', 'feedback', 'connection', 'remember', 'forget',
+      'activity-line', 'activity', 'activity-helper']
+      .map(id => [id, document.getElementById(id)]));
+    const activityLine = elements['activity-line'];
+    const activityHelper = elements['activity-helper'];
+    let key = '';
+    let state = null;
+    let polling = false;
+    let pollTimer;
+    let sending = false;
+    let refreshRequired = false;
+    let retry = null;
+    let generation = 0;
+
+    function readKey(storage) {
+      try { return window[storage].getItem(pairingStorage) || ''; }
+      catch (_) { return ''; }
+    }
+
+    function saveKey(storage, value) {
+      try {
+        if (value) window[storage].setItem(pairingStorage, value);
+        else window[storage].removeItem(pairingStorage);
+        return true;
+      } catch (_) { return false; }
+    }
+
+    function getPairingKey() {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const fromLink = fragment.get('key');
+      if (fromLink !== null) {
+        history.replaceState(null, '', location.pathname + location.search);
+        const accepted = /^[A-Za-z0-9._~+/=-]{16,256}$/.test(fromLink) ? fromLink : '';
+        if (readKey('localStorage') !== accepted) saveKey('localStorage', '');
+        saveKey('sessionStorage', accepted);
+        return accepted;
+      }
+      return readKey('sessionStorage') || readKey('localStorage');
+    }
+
+    function setContent(element, text) {
+      if (element.textContent !== text) element.textContent = text;
+    }
+
+    function showActivity(activity, helper) {
+      const title = typeof activity === 'string' ? activity.trim() : '';
+      const detail = typeof helper === 'string' ? helper.trim() : '';
+      const hidden = !(title || detail);
+      if (activityLine.hidden !== hidden) activityLine.hidden = hidden;
+      setContent(elements.activity, title);
+      setContent(activityHelper, detail);
+    }
+
+    function showFeedback(message) {
+      setContent(elements.feedback, message);
+      elements.feedback.hidden = message.length === 0;
+    }
+
+    function nearEnd() {
+      const scroll = elements.scroll;
+      return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 45;
+    }
+
+    function updateJump() {
+      elements.jump.hidden = nearEnd();
+    }
+
+    function goToEnd() {
+      elements.scroll.scrollTop = elements.scroll.scrollHeight;
+      updateJump();
+    }
+
+    function updateActions() {
+      const usable = state && !sending && !refreshRequired && state.conversation;
+      elements.send.disabled = !usable || state.canSend !== true || !elements.draft.value.trim();
+      setContent(elements.send, state && (state.busy || state.canResume || state.queueCount > 0) ? 'Queue' : 'Send');
+      elements.pause.hidden = !(state && state.canPause);
+      elements.resume.hidden = !(state && state.canResume);
+      elements.pause.disabled = !usable;
+      elements.resume.disabled = !usable;
+    }
+
+    function render(update) {
+      const sameConversation = state && state.conversation === update.conversation;
+      const follow = !sameConversation || nearEnd();
+      const text = typeof update.transcript === 'string' ? update.transcript : '';
+      const previous = elements.transcript.textContent;
+      state = update;
+      if (text !== previous) {
+        if (sameConversation && elements.transcript.firstChild && text.startsWith(previous))
+          elements.transcript.firstChild.appendData(text.slice(previous.length));
+        else elements.transcript.textContent = text;
+      }
+      elements.truncated.hidden = !update.truncated;
+      elements.approval.hidden = !update.approvalPending;
+      elements.empty.hidden = text.length > 0;
+      setContent(elements.empty, 'No messages in this chat yet.');
+      if (follow) goToEnd();
+      else updateJump();
+
+      setContent(elements.status, typeof update.status === 'string' && update.status ? update.status : 'Connected to your PC');
+      showActivity(update.activity, update.activityHelper);
+      const model = typeof update.model === 'string' ? update.model : '';
+      setContent(elements.model, model);
+      elements.model.hidden = !model;
+      const count = Number.isInteger(update.queueCount) && update.queueCount > 0 ? update.queueCount : 0;
+      setContent(elements.queue, count + ' queued');
+      elements.queue.hidden = !count;
+      updateActions();
+    }
+
+    async function request(path, options = {}) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), options.method === 'POST' ? 20000 : 7500);
+      try {
+        const response = await fetch(path, {
+          ...options, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal,
+          headers: { Authorization: 'Bearer ' + key, ...options.headers }
+        });
+        return { response, body: await response.json().catch(() => null) };
+      } finally { clearTimeout(timeout); }
+    }
+
+    function unpair() {
+      key = '';
+      generation++;
+      state = null;
+      retry = null;
+      elements.transcript.textContent = '';
+      elements.empty.hidden = false;
+      elements.truncated.hidden = elements.approval.hidden = elements.queue.hidden = elements.model.hidden = true;
+      setContent(elements.empty, 'Open a new phone link from your Windows app.');
+      setContent(elements.status, 'Pairing needed');
+      showActivity();
+      updateJump();
+      updateActions();
+      elements.connection.open = false;
+      elements.connection.hidden = true;
+      elements.remember.checked = false;
+      saveKey('sessionStorage', '');
+      saveKey('localStorage', '');
+    }
+
+    function schedulePoll(delay) {
+      clearTimeout(pollTimer);
+      if (key && !document.hidden) pollTimer = setTimeout(poll, delay);
+    }
+
+    async function poll() {
+      if (polling || !key || document.hidden) return;
+      if (sending) { schedulePoll(1000); return; }
+      polling = true;
+      const currentGeneration = generation;
+      try {
+        const { response, body: update } = await request('/api/state');
+        if (currentGeneration !== generation || !key) return;
+        if (response.status === 401 || response.status === 403) { unpair(); return; }
+        if (!response.ok) throw new Error('Unavailable');
+        if (!update || typeof update.conversation !== 'string' || !update.conversation) throw new Error('Invalid chat state');
+        if (sending || !key) return;
+        refreshRequired = false;
+        render(update);
+      } catch (_) {
+        if (currentGeneration !== generation || !key) return;
+        refreshRequired = true;
+        setContent(elements.status, 'Trying to reconnect to your PC…');
+        showActivity();
+        updateActions();
+      } finally {
+        polling = false;
+        schedulePoll(1000);
+      }
+    }
+
+    function newRequestId() {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function sendAction(action) {
+      if (!key || !state || sending || refreshRequired) return;
+      const draft = elements.draft.value;
+      const text = draft.trim();
+      if ((action === 'send' && (!state.canSend || !text)) ||
+          (action === 'pause' && !state.canPause) || (action === 'resume' && !state.canResume)) return;
+      showFeedback('');
+      sending = true;
+      const currentGeneration = ++generation;
+      updateActions();
+      const conversation = state.conversation;
+      const parameters = { action, conversation, requestId: retry && retry.action === action && retry.conversation === conversation &&
+        retry.text === (action === 'send' ? text : undefined) ? retry.requestId : newRequestId() };
+      if (action === 'send') parameters.text = text;
+      retry = parameters;
+      try {
+        const { response, body: result } = await request('/api/action',
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parameters) });
+        if (currentGeneration !== generation || !key) return;
+        if (response.status === 401 || response.status === 403) { unpair(); return; }
+        if (!response.ok || !result || result.ok !== true) {
+          if (response.status >= 500 || !result) throw new Error('Unconfirmed action');
+          retry = null;
+          refreshRequired = response.status === 409;
+          showFeedback(typeof result.message === 'string' && result.message ? result.message : 'The PC could not accept this action.');
+          return;
+        }
+        retry = null;
+        refreshRequired = true;
+        if (action === 'send' && elements.draft.value === draft) elements.draft.value = '';
+      } catch (_) {
+        if (currentGeneration !== generation || !key) return;
+        refreshRequired = true;
+        showFeedback('The PC did not confirm this action. Retry after it reconnects.');
+      } finally {
+        sending = false;
+        updateActions();
+        schedulePoll(0);
+      }
+    }
+
+    elements.scroll.addEventListener('scroll', updateJump, { passive: true });
+    elements.jump.addEventListener('click', goToEnd);
+    elements.draft.addEventListener('input', updateActions);
+    elements.composer.addEventListener('submit', event => { event.preventDefault(); sendAction('send'); });
+    elements.pause.addEventListener('click', () => sendAction('pause'));
+    elements.resume.addEventListener('click', () => sendAction('resume'));
+    elements.remember.addEventListener('change', () => {
+      if (!saveKey('localStorage', elements.remember.checked ? key : '')) {
+        elements.remember.checked = readKey('localStorage') === key;
+        showFeedback('Safari could not save this preference.');
+      }
+    });
+    elements.forget.addEventListener('click', () => { showFeedback(''); unpair(); });
+    document.addEventListener('visibilitychange', () => schedulePoll(0));
+    if (window.visualViewport) {
+      const sizeToKeyboard = () => {
+        const viewport = window.visualViewport;
+        const follow = nearEnd();
+        if (viewport.scale === 1) document.documentElement.style.setProperty('--visible-height', Math.round(viewport.height) + 'px');
+        if (follow) goToEnd();
+      };
+      window.visualViewport.addEventListener('resize', sizeToKeyboard);
+      sizeToKeyboard();
+    }
+
+    function pair() {
+      const paired = getPairingKey();
+      if (!paired) { unpair(); return; }
+      if (paired !== key) {
+        generation++;
+        state = null;
+        retry = null;
+        refreshRequired = true;
+        elements.transcript.textContent = '';
+        elements.empty.hidden = false;
+        elements.truncated.hidden = elements.approval.hidden = elements.queue.hidden = elements.model.hidden = true;
+        setContent(elements.empty, 'Messages from your Windows chat will appear here.');
+        showFeedback('');
+        setContent(elements.status, 'Connecting to your PC…');
+        showActivity();
+      }
+      key = paired;
+      elements.remember.checked = readKey('localStorage') === key;
+      elements.connection.hidden = false;
+      updateActions();
+      schedulePoll(0);
+    }
+
+    window.addEventListener('hashchange', pair);
+    pair();
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+LOCAL AI FILES
+
+1. Double-click Local AI Files and choose the folder you want to work in.
+   You can also drag a folder onto Local AI Files.cmd.
+2. Wait for the local model to load and the file-agent terminal to open.
+3. Describe what you want it to read or change. For example:
+   "Read draft.txt, fix the spelling, and save the corrected file."
+
+Describe the files you want it to read, create, or edit. Normal permission
+prompts remain enabled. File tools are confined to the folder you choose.
+This file client enables reading, searching, creating, and editing files.
+Executing terminal commands and controlling your screen are not enabled.
+If the original Thinking chat model is selected, the Files launcher selects
+the coding profile when that profile is available. Other imported model
+selections are respected. Those models need tool-calling support for file work.
+
+Use Ctrl+C or the client's exit command to end the file-agent session.
+Stop Local AI stops the model separately and releases its RAM and GPU memory.
+
+Claude Code is the interface; the selected model on this PC supplies the
+answers. This setup does not run Anthropic's Claude model weights.
+
+The dedicated client profile is in ClaudeCode\profile. The launcher does not
+change your regular Claude profile or global authentication settings.

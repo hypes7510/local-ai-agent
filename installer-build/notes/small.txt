@@ -1,0 +1,42 @@
+LOCAL AI AGENT v33 - INSTALL NOTES (SMALL INSTALLER)
+
+Setup installs the Local AI Agent app and its scripts. Three other pieces are
+needed before it can chat. They are separate because of their size.
+
+REQUIREMENTS
+- Windows 10 (22H2) or 11, 64-bit
+- An NVIDIA graphics card with a current driver. This version does not start
+  a model without one.
+- 16 GB RAM or more
+- About 5 GB free for Ollama, plus space for the model you choose
+
+STEP 1 - OLLAMA (supplies the model runtime, about a 2 GB download)
+    Get "OllamaSetup.exe" from https://ollama.com/download and run it.
+    The normal install location works automatically. If you choose another
+    folder, run the Local AI Agent setup again afterward and it will connect.
+
+STEP 2 - CLAUDE CODE (supplies the agent's tools)
+    Open PowerShell and run:
+        irm https://claude.ai/install.ps1 | iex
+
+STEP 3 - AN AI MODEL (a .gguf file, often 3 to 20 GB)
+    Download a GGUF chat model from https://huggingface.co. This setup was
+    tested with a Qwen3.5 9B model in a Q4 size (about 6 GB) on a 12 GB
+    graphics card. Other model families may need extra setup.
+    Open "Import AI Model" on the desktop, choose the file and import it.
+    Leave "Use this model next time I start Local AI" checked.
+    Models downloaded inside the Ollama app are not used by this program.
+
+STEP 4
+    Open "Local AI Agent". Use "Stop Local AI" when finished to free memory.
+
+GOOD TO KNOW
+- Windows may show an "unknown publisher" warning because Setup is not signed.
+- Dictate uses Windows speech recognition in this small version.
+- The agent can read and change files and run commands on this PC. It asks
+  first. Read each request before you click Allow.
+- On a work computer, check with IT before installing.
+
+UNINSTALL
+Settings > Apps > Local AI Agent > Uninstall. You can keep your models and
+chats. Ollama and Claude Code are uninstalled separately.

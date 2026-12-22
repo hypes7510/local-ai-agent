@@ -1,0 +1,57 @@
+LOCAL AI AGENT
+
+Double-click Local AI Agent on the desktop to open Local AI Chat. Type in
+the box at the bottom or click Dictate and speak. Click Stop mic to review
+the text before sending. Click Send, or press Enter to send.
+
+Choose folder sets the folder the assistant starts in. Open folder shows it
+in File Explorer. Read aloud plays the latest completed reply and Copy reply
+copies it. Add files or drag files into the window to share their local paths.
+
+The speed indicator shows input processing or reply generation in tokens
+per second. The status panel estimates how much of the model has been read,
+and reports model-process RAM and total system RAM while the server runs.
+Pause saves a checkpoint. Resume continues from the saved chat,
+including after the model server stops or the app reopens. Wait for a tool
+action or its approval to finish before pausing. The saved task and chat
+history are stored locally under the ClaudeCode folder.
+
+Type another message while a task is running to add it to the queue. The
+queue runs automatically when chat is ready. A paused task takes priority.
+Clear numbered sections in large requests become separate steps. Open Queue
+to review and remove messages or run steps held after a failure.
+
+To direct the current task, type a message or add files and click Steer
+(Ctrl+Enter). Chat saves its progress and continues with the new direction.
+If a tool action is in progress, wait for its result before steering. Files
+are shared as local paths. Use the Importer tab to copy downloaded GGUF
+models into the library. Open Models to load one or configure a fallback.
+Fallback is off by default and makes one retry before any tool use.
+Load and continue chat in Models carries a saved task or completed chat to
+the selected model. The Models tab also has a toggle for notification sounds.
+Permissions can approve ordinary file work inside this chat's chosen folder.
+The choices reset with a new chat or folder. Command and desktop permissions
+continue to use the usual review prompts.
+
+When a newer local build is available, click Update. The app waits for the
+current request to finish, then opens the new window with the chat, draft,
+attachments, and queue.
+
+Chat errors are recorded in logs\chat-errors.jsonl. Open logs from Handoffs.
+Use Handoffs for short task cards, Codex and Claude Code sign-in, and replies.
+Gemini help can prepare short review cards. Allow and open Gemini copies
+the approved brief. Paste it in Gemini and send it when ready.
+Tools opens Explorer, PowerShell, CMD, code files, and YouTube searches.
+
+The chat can search, read, edit, and create files and run PowerShell commands.
+When the chat asks for permission, review the action and click Allow once or
+Deny. Only approve a command you want it to run. When you switch models, the
+next message starts a fresh model conversation while the window keeps the
+earlier messages available to read and copy.
+
+The selected model runs on this PC. Dictate uses local Whisper when installed,
+with Windows dictation as a fallback. Read aloud uses Windows
+speech services. Mouse and keyboard desktop control requires a separately
+configured desktop tool.
+
+Use the Stop Local AI shortcut to release the model's RAM and GPU memory.
