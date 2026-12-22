@@ -1,6 +1,8 @@
 # Local AI Agent
 
-A Windows chat window for an AI model that runs on your own PC. It can answer questions, read and change files, and run commands, and it asks before doing anything risky. The AI model itself runs on your PC, not in the cloud.
+A Windows chat window for an AI model that runs on your own PC. It can answer questions, read and change files, and run commands. The AI model itself runs on your PC, not in the cloud.
+
+By default it reads files in the folder you choose without asking, and asks before it changes files or runs most commands. Choose a folder without private files in it.
 
 **[Download the installer (0.4 MB)](../../releases/latest)**
 
